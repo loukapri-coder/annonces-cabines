@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banque d'annonces cabine</title>
+<meta name="claude:search" content="Lecteur d'annonces cabine pour simulateur de vol : une banque de sons classée par compagnie aérienne et par phase de vol, de l'embarquement au débarquement. On choisit une compagnie, on clique une étape sur le profil de vol et on joue une annonce au hasard ou précise, avec carillon, effet interphone, file d'attente et raccourcis globaux. Interface claire façon strip de vol, installable comme app de bureau.">
+<style>
+@font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url(fonts/barlow-condensed-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+/* VOICE work tool, calm and exact, used mid-flight with one hand
+   IDEA a flight strip crossed with the cabin PA handset panel
+   PICTURE the flight profile, gate to gate, each phase a clickable station with its count
+   COLOUR pure white / cabin night, ink, safety orange-red accent, sky blue support
+   TYPE Barlow Condensed (airport signage) + Barlow
+   LAYOUT airlines rail | profile + announcements | now playing + queue; stacks under 720px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11151a);--ink:light-dark(#14181d,#eef1f4);--mut:light-dark(#5b646e,#9ba5af);--line:light-dark(#e2e5e9,#283039);--soft:light-dark(#f3f5f7,#181e25);--acc:#e8432e;--accink:#fff;--sky:light-dark(#1d6d9c,#6fb9e6);--skyf:light-dark(#e6f2f9,#14283a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;margin:0;line-height:1.05;letter-spacing:-.01em}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px max(2vw,16px);border-bottom:1px solid var(--line)}
+.bar h1{font-size:28px;margin-right:auto}
+.bank{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bank input[type=text]{width:min(320px,70vw);height:40px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:15px}
+.btn{height:40px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+.btn.pri:hover{filter:brightness(1.08)}
+.note{font-size:14px;color:var(--mut)}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr) 330px}
+@media(min-width:900px){body{display:grid;grid-template-rows:auto auto 1fr}.app{min-height:0}.app>*{overflow:auto}}
+.side{border-right:1px solid var(--line);padding:14px 12px;display:flex;flex-direction:column;gap:10px}
+.side input[type=search]{height:40px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px;width:100%}
+.alist{display:flex;flex-direction:column;gap:2px;flex:1}
+.air{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px;border:0;border-radius:6px;background:none;text-align:left;min-height:44px}
+.air:hover{background:var(--soft)}
+.air.on{background:var(--ink);color:var(--bg)}
+.code{font:600 15px "Barlow Condensed",sans-serif;width:40px;text-align:center;padding:2px 0;border-radius:4px;background:var(--skyf);color:var(--sky)}
+.air.on .code{background:var(--acc);color:#fff}
+.air .n{font-size:14px;opacity:.7;font-variant-numeric:tabular-nums}
+.sw{display:flex;align-items:center;gap:8px;font-size:15px;min-height:36px;cursor:pointer}
+.sw input{width:18px;height:18px;accent-color:var(--acc)}
+.newair{display:flex;gap:6px;flex-wrap:wrap}
+.newair input{height:38px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--bg);font-size:15px}
+main{padding:14px max(1.5vw,16px) 24px}
+.fig{position:relative;height:250px;border-radius:10px;background:linear-gradient(var(--skyf),var(--bg));border:1px solid var(--line)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:500 14px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.st{cursor:pointer;outline:none}
+.st:focus-visible circle.c{stroke:var(--sky);stroke-width:3}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pu 1.6s ease-out infinite}
+@keyframes pu{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.3)}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none;opacity:0}}
+.irr{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px;align-items:center}
+.irr span{font-size:14px;color:var(--mut);margin-right:4px}
+.chip{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:18px;background:var(--bg);font-size:15px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chip i{font-style:normal;opacity:.65;margin-left:4px}
+.ph{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:18px 0 10px}
+.ph h2{font-size:36px;margin-right:auto}
+.ph h2 small{display:block;font:500 15px Barlow,sans-serif;color:var(--mut);letter-spacing:0;margin-bottom:4px}
+.list{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto 44px;gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+.row.now{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.ic{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;padding:0}
+.ic:hover{border-color:var(--ink)}
+.row .ic.pl{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.row.now .ic.pl{background:var(--acc);border-color:var(--acc);color:#fff}
+.ic svg{width:18px;height:18px;fill:currentColor}
+.meta b{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta span{font-size:14px;color:var(--mut)}
+.meta small{display:block;font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{display:inline-block;font-size:13px;padding:0 6px;border-radius:4px;background:var(--soft);color:var(--ink);margin-right:4px}
+.tag.g{background:var(--skyf);color:var(--sky)}
+.dur{font-variant-numeric:tabular-nums;color:var(--mut);white-space:nowrap;font-size:15px}
+.empty{padding:28px 8px;color:var(--mut)}
+.drop{margin-top:14px;padding:16px;border:1.5px dashed var(--line);border-radius:10px;color:var(--mut);font-size:15px;text-align:center}
+.drop.hot{border-color:var(--acc);color:var(--ink)}
+.right{border-left:1px solid var(--line);padding:14px 14px 24px;display:flex;flex-direction:column;gap:18px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h3{font-size:20px;margin-bottom:8px}
+.np .k{font-size:14px;color:var(--mut)}
+.np .t{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:4px 0 10px;min-height:29px}
+.prog{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--acc)}
+.times{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums;margin-top:4px}
+.ctl{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.vol{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mut);margin-bottom:6px}
+.vol input{flex:1;accent-color:var(--acc);height:28px}
+.q{display:flex;flex-direction:column}
+.qi{display:grid;grid-template-columns:22px 1fr 36px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.qi em{font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums}
+.qi button{width:36px;height:36px;border:0;background:none;color:var(--mut);font-size:20px}
+.keys{width:100%;border-collapse:collapse;font-size:14px}
+.keys td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.keys td:first-child{white-space:nowrap;padding-right:10px}
+kbd{font:500 13px Barlow,sans-serif;padding:1px 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;background:var(--soft)}
+.banner{padding:8px max(2vw,16px);background:var(--skyf);color:var(--ink);font-size:15px}
+.banner[hidden]{display:none}
+@media(max-width:1100px){.app{grid-template-columns:230px minmax(0,1fr)}.right{grid-column:2;border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:720px){.app{grid-template-columns:minmax(0,1fr)}.right{grid-column:1}.side{border-right:0;border-bottom:1px solid var(--line)}.alist{max-height:190px;overflow:auto}.fig{height:200px}.ph h2{font-size:30px}.bar h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Banque d'annonces cabine</h1>
+  <div class="bank" id="bank">
+    <span class="note" id="bankNote">Exemple chargé</span>
+    <label class="btn pri" id="pickWrap" style="display:inline-flex;align-items:center">Ouvrir un dossier de sons<input id="pick" type="file" webkitdirectory multiple hidden></label>
+  </div>
+</header>
+<div class="banner" id="banner">Bibliothèque d'exemple, sans son réel : les annonces jouent seulement le carillon. Ouvre ton dossier de sons pour charger ta banque.</div>
+<div class="app">
+  <aside class="side">
+    <input type="search" id="q" placeholder="Rechercher une compagnie" aria-label="Rechercher une compagnie">
+    <div class="alist" id="alist"></div>
+    <label class="sw"><input type="checkbox" id="gen" checked> Ajouter le générique quand une phase manque</label>
+    <div class="newair" id="newair" hidden>
+      <input id="naCode" placeholder="Code" maxlength="3" style="width:64px" aria-label="Code OACI ou IATA">
+      <input id="naName" placeholder="Nom de la compagnie" style="flex:1" aria-label="Nom de la compagnie">
+      <button class="btn" id="naAdd">Créer</button>
+    </div>
+  </aside>
+  <main>
+    <div class="fig" id="fig"><svg id="prof" role="group" aria-label="Profil de vol, une station par phase"></svg></div>
+    <div class="irr" id="irr"></div>
+    <div class="ph">
+      <h2 id="phT"></h2>
+      <button class="btn" id="allQ">Tout mettre en file</button>
+      <button class="btn pri" id="rnd">Annonce au hasard</button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="drop" id="drop" hidden>Dépose ici tes enregistrements (mp3, wav, ogg) : ils seront copiés dans <b id="dropTo"></b></div>
+  </main>
+  <section class="right">
+    <div class="card np">
+      <div class="k" id="npK">Rien en cours</div>
+      <div class="t" id="npT">Choisis une annonce</div>
+      <div class="prog"><i id="bar"></i></div>
+      <div class="times"><span id="tA">0:00</span><span id="tB">0:00</span></div>
+      <div class="ctl">
+        <button class="btn" id="stop">Stop</button>
+        <button class="btn" id="pause">Pause</button>
+        <button class="btn" id="next">Suivante dans la file</button>
+      </div>
+      <div class="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" aria-label="Volume"></div>
+      <label class="sw"><input type="checkbox" id="fx"> Effet interphone cabine</label>
+      <label class="sw"><input type="checkbox" id="chime"> Carillon avant l'annonce</label>
+      <label class="sw"><input type="checkbox" id="auto"> Enchaîner la file automatiquement</label>
+    </div>
+    <div class="card">
+      <h3>File d'attente</h3>
+      <div class="q" id="queue"></div>
+    </div>
+    <div class="card">
+      <h3>Raccourcis</h3>
+      <table class="keys" id="keys"></table>
+      <p class="note" id="gkNote">Dans la fenêtre : flèches pour changer de phase, Entrée pour une annonce au hasard, Échap pour arrêter, 1 à 0 pour les phases.</p>
+      <button class="btn" id="gk" hidden>Activer les raccourcis globaux</button>
+    </div>
+  </section>
+</div>
+<script>
+{
+const PH=[
+ {k:'boarding',l:'Embarquement',s:'Embarq.',x:.04,d:'01_boarding',al:['boarding','embarquement','board']},
+ {k:'doors',l:'Portes fermées',s:'Portes',x:.12,d:'02_doors_closed',al:['doors','door','portes']},
+ {k:'safety',l:'Démo sécurité',s:'Sécurité',x:.2,d:'03_safety',al:['safety','securite','demo']},
+ {k:'takeoff',l:'Roulage et décollage',s:'Décollage',x:.29,d:'04_taxi_takeoff',al:['takeoff','taxi_takeoff','decollage','taxi']},
+ {k:'climb',l:'Montée',s:'Montée',x:.37,d:'05_climb',al:['climb','montee']},
+ {k:'cruise',l:'Croisière',s:'Croisière',x:.51,d:'06_cruise',al:['cruise','croisiere']},
+ {k:'descent',l:'Descente',s:'Descente',x:.65,d:'07_descent',al:['descent','descente']},
+ {k:'landing',l:'Approche et atterrissage',s:'Atterr.',x:.75,d:'08_approach_landing',al:['landing','approach','atterrissage','approche']},
+ {k:'taxiin',l:'Arrivée au parking',s:'Arrivée',x:.86,d:'09_taxi_in',al:['taxi_in','taxiin','arrivee','arrival']},
+ {k:'disembark',l:'Débarquement',s:'Débarq.',x:.96,d:'10_disembark',al:['disembark','debarquement','deplaning']}];
+const IRR=[['delay','Retard',['delay','retard']],['turbulence','Turbulences',['turbulence','turb']],['goaround','Remise de gaz',['goaround','remise']],['diversion','Déroutement',['diversion','deroutement']],['medical','Médical',['medical','medecin','doctor']],['deice','Dégivrage',['deice','deicing','degivrage']],['emergency','Urgence',['emergency','urgence','brace','evac']],['other','Autres',[]]];
+const SPK={captain:'Commandant',cdb:'Commandant',cpt:'Commandant',pilot:'Commandant',commandant:'Commandant',fo:'Copilote',copilot:'Copilote',opl:'Copilote',purser:'Chef de cabine',cc:'Chef de cabine',chef:'Chef de cabine',crew:'PNC',pnc:'PNC',cabin:'PNC',fa:'PNC',ground:'Sol',gate:'Sol',sol:'Sol'};
+const LANGS=new Set('fr en de es it nl pt ar zh ja ko ru tr pl sv da no fi el he hi th'.split(' '));
+const AUD=/\.(mp3|wav|ogg|oga|m4a|aac|flac|opus|webm)$/i;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const fmt=s=>!isFinite(s)||s==null?'—':Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+const store={get(k,d){try{const v=localStorage.getItem('cab.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cab.'+k,JSON.stringify(v))}catch(e){}}};
+const S={air:store.get('air','AF'),ph:store.get('ph',5),irr:null,gen:store.get('gen',true),fx:store.get('fx',true),chime:store.get('chime',true),auto:store.get('auto',true),vol:store.get('vol',.9),root:store.get('root','~/Documents/Annonces cabine'),sample:true,queue:[],last:{}};
+let LIB=new Map(),desk=null,now=null,uid=0;
+
+/* ---------- parsing ---------- */
+function phaseOf(dir){const n=norm(dir),m=n.match(/^(\d{1,2})/);if(m){const v=+m[1];if(v>=90)return'irr';if(v>=1&&v<=10)return PH[v-1].k}
+ if(/irreg|imprevu|abnormal|irr/.test(n))return'irr';const p=PH.find(p=>p.al.some(a=>n.includes(a)));return p?p.k:null}
+function airOf(dir){if(/^_?(gen|generic|generique)/i.test(dir))return{code:'GEN',name:'Générique'};
+ const m=dir.match(/^([A-Za-z0-9]{2,3})[\s_\-]+(.+)$/);return m?{code:m[1].toUpperCase(),name:m[2].replace(/[_-]+/g,' ').trim()}:{code:dir.slice(0,3).toUpperCase(),name:dir}}
+function entry(air,ph,name,src){const base=name.replace(/\.[^.]+$/,'');let tok=base.split(/[_\-\s.]+/).filter(Boolean),spk='',lang='',irr=null,v='';
+ const rest=[];tok.forEach((t,i)=>{const n=norm(t);if(SPK[n]&&!spk)spk=SPK[n];else if(LANGS.has(n)&&!lang)lang=n.toUpperCase();else if(/^\d{1,2}$/.test(n)&&i===tok.length-1)v=n;else if(/^\d+$/.test(n)||n===air.toLowerCase())return;else{const ir=IRR.find(r=>r[2].includes(n));if(ir&&!irr)irr=ir[0];else if(!PH.some(p=>p.al.includes(n)))rest.push(t)}});
+ if(ph==='irr'&&!irr)irr='other';
+ const title=rest.join(' ').replace(/^./,c=>c.toUpperCase())||(ph==='irr'?IRR.find(r=>r[0]===irr)[1]:PH.find(p=>p.k===ph).l);
+ return{id:'e'+(++uid),air,ph,irr,title,spk,lang,v:v?+v:0,file:name,src,dur:null}}
+function addTo(map,adir,pdir,name,src){if(!AUD.test(name))return;const a=airOf(adir),ph=phaseOf(pdir);if(!ph)return;
+ if(!map.has(a.code))map.set(a.code,{...a,dir:adir,dirs:{},e:[]});const A=map.get(a.code);A.dirs[ph]=A.dirs[ph]||pdir;A.e.push(entry(a.code,ph,name,src))}
+
+/* ---------- sample library (no audio) ---------- */
+function sample(){const m=new Map(),mk=(code,name,lang,rows)=>{const A={code,name,dir:code+' '+name,dirs:{},e:[]};rows.forEach(([ph,t,spk,d,irr])=>A.e.push({id:'e'+(++uid),air:code,ph,irr:irr||null,title:t,spk,lang,v:0,file:'(exemple)',src:null,dur:d,sample:true}));m.set(code,A)};
+ const fr=[['boarding','Bienvenue à bord','Chef de cabine',38],['boarding','Embarquement terminé','PNC',14],['doors','Portes armées, cross-check','Chef de cabine',9],['safety','Démonstration de sécurité','PNC',142],['takeoff','PNC, aux postes pour le décollage','Commandant',6],['climb','Consignes lumineuses éteintes','PNC',24],['cruise','Mot du commandant','Commandant',64],['cruise','Service à bord','PNC',31],['cruise','Boutique hors taxes','PNC',41],['descent','Début de descente','Commandant',36],['descent','Préparation de la cabine','PNC',28],['landing','PNC, aux postes pour l\'atterrissage','Commandant',5],['taxiin','Bienvenue à destination','Chef de cabine',46],['disembark','Débarquement par l\'avant','PNC',21],['irr','Zone de turbulences','Commandant',18,'turbulence'],['irr','Retard au départ','Commandant',40,'delay'],['irr','Recherche d\'un médecin','Chef de cabine',15,'medical']];
+ const en=fr.map(r=>[...r]);mk('AF','Air France','FR',fr);mk('GEN','Générique','EN',en.filter((r,i)=>i%2==0));
+ [['BA','British Airways','EN',[0,2,3,4,6,9,12,13,14]],['LH','Lufthansa','DE',[0,3,5,6,9,11,12]],['EK','Emirates','EN',[0,3,6,7,8,10,12,13]],['U2','easyJet','EN',[0,3,4,6,8,12]],['KL','KLM','NL',[0,3,6,9,12]],['QR','Qatar Airways','EN',[0,3,6,7,12]],['TO','Transavia','FR',[0,3,4,6,12,15]],['SQ','Singapore Airlines','EN',[0,3,6,7,10,12]]].forEach(([c,n,l,ix])=>mk(c,n,l,ix.map(i=>fr[i])));
+ return m}
+
+/* ---------- audio ---------- */
+const au=new Audio();au.preload='auto';let ac=null,srcN=null,gain,hp,lp,comp;
+function ctx(){if(ac)return ac;ac=new (window.AudioContext||window.webkitAudioContext)();srcN=ac.createMediaElementSource(au);gain=ac.createGain();hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=320;lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3400;comp=ac.createDynamicsCompressor();comp.threshold.value=-24;comp.ratio.value=6;gain.connect(ac.destination);wire();setVol();return ac}
+function wire(){if(!ac)return;[srcN,hp,lp,comp].forEach(n=>{try{n.disconnect()}catch(e){}});if(S.fx){srcN.connect(hp);hp.connect(lp);lp.connect(comp);comp.connect(gain)}else srcN.connect(gain)}
+function setVol(){if(gain)gain.gain.value=S.vol}
+function chime(tok){const c=ctx(),t=c.currentTime+.02;[[659.3,0],[523.3,.62]].forEach(([f,o])=>{[1,2.01].forEach((h,i)=>{const os=c.createOscillator(),g=c.createGain();os.frequency.value=f*h;g.gain.setValueAtTime(0,t+o);g.gain.linearRampToValueAtTime(i?.05:.25,t+o+.01);g.gain.exponentialRampToValueAtTime(.0001,t+o+1.4);os.connect(g);g.connect(gain);os.start(t+o);os.stop(t+o+1.5)})});
+ return new Promise(r=>setTimeout(()=>r(tok===now?.tok),1500))}
+const urls=new Map();
+async function urlOf(e){if(urls.has(e.id))return urls.get(e.id);let u;if(e.src instanceof File)u=URL.createObjectURL(e.src);else{const b=await desk.fs.readFile(e.src);u=URL.createObjectURL(new Blob([b]))}urls.set(e.id,u);return u}
+async function play(e){stop(true);ctx();if(ac.state==='suspended')ac.resume();const tok={};now={e,tok,el:0,t0:0,paused:false,phase:'chime'};S.last[e.ph+(e.irr||'')]=e.id;renderNow();renderList();
+ if(S.chime&&!(await chime(tok)))return;if(now?.tok!==tok)return;now.phase='play';
+ if(e.sample){now.t0=performance.now();}else{try{au.src=await urlOf(e);if(now?.tok!==tok)return;await au.play()}catch(err){$('npT').textContent='Lecture impossible : '+err.message;now=null;return}}
+ tick()}
+function ended(){const done=now;now=null;renderList();renderNow();if(done&&S.auto&&S.queue.length)play(S.queue.shift()),renderQueue()}
+au.onended=ended;au.onloadedmetadata=()=>{if(now&&!now.e.sample){now.e.dur=au.duration;renderList()}};
+function stop(silent){if(now){now.tok=null;au.pause();au.removeAttribute('src');au.load()}now=null;if(!silent){renderNow();renderList()}}
+function pause(){if(!now||now.phase!=='play')return;now.paused=!now.paused;if(now.e.sample){if(now.paused)now.el+=performance.now()-now.t0;else now.t0=performance.now()}else now.paused?au.pause():au.play();renderNow()}
+function tick(){if(!now||now.phase!=='play')return;let c,d;if(now.e.sample){c=(now.el+(now.paused?0:performance.now()-now.t0))/1000;d=now.e.dur;if(c>=d)return ended()}else{c=au.currentTime;d=au.duration}
+ $('bar').style.width=(d?Math.min(100,c/d*100):0)+'%';$('tA').textContent=fmt(c);$('tB').textContent=fmt(d);requestAnimationFrame(tick)}
+
+/* ---------- data helpers ---------- */
+const A=()=>LIB.get(S.air)||LIB.values().next().value;
+function pool(){const a=A();if(!a)return[];const f=e=>S.irr?e.ph==='irr'&&(S.irr==='all'||e.irr===S.irr):e.ph===PH[S.ph].k;let p=a.e.filter(f);
+ if(S.gen&&!p.length&&a.code!=='GEN'&&LIB.has('GEN'))p=LIB.get('GEN').e.filter(f);return p.sort((x,y)=>x.title.localeCompare(y.title)||x.v-y.v)}
+function count(a,k){return a.e.filter(e=>e.ph===k).length}
+function random(){const p=pool();if(!p.length)return;const last=S.last[(S.irr?'irr'+S.irr:PH[S.ph].k)];const c=p.length>1?p.filter(e=>e.id!==last):p;play(c[Math.floor(Math.random()*c.length)])}
+function setPh(i){S.ph=(i+PH.length)%PH.length;S.irr=null;store.set('ph',S.ph);renderAll()}
+
+/* ---------- render ---------- */
+const ICON={play:'<svg viewBox="0 0 20 20"><path d="M6 3.5v13l11-6.5z"/></svg>',stop:'<svg viewBox="0 0 20 20"><rect x="5" y="5" width="10" height="10" rx="1"/></svg>',add:'<svg viewBox="0 0 20 20"><path d="M9 4h2v5h5v2h-5v5H9v-5H4V9h5z"/></svg>'};
+function renderAir(){const q=norm($('q').value);const arr=[...LIB.values()].filter(a=>!q||norm(a.code+' '+a.name).includes(q)).sort((a,b)=>(a.code==='GEN')-(b.code==='GEN')||a.name.localeCompare(b.name));
+ $('alist').innerHTML=arr.map(a=>`<button class="air${a.code===A()?.code?' on':''}" data-a="${esc(a.code)}"><span class="code">${esc(a.code)}</span><span>${esc(a.name)}</span><span class="n">${a.e.length}</span></button>`).join('')||'<div class="empty">Aucune compagnie</div>'}
+const fig=$('fig'),svg=$('prof');
+function draw(){const W=fig.clientWidth,H=fig.clientHeight,G=H-70,T=42,nar=W<1000,a=A();
+ const alt=f=>f<=.3||f>=.82?0:f<.44?(1-Math.cos(Math.PI*(f-.3)/.14))/2:f<=.58?1:(1+Math.cos(Math.PI*(f-.58)/.24))/2;
+ const X=f=>22+f*(W-44),Y=f=>G-alt(f)*(G-T);let d='';for(let i=0;i<=140;i++){const f=i/140;d+=(i?'L':'M')+X(f).toFixed(1)+' '+Y(f).toFixed(1)}
+ let h=`<defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky)" stop-opacity=".22"/><stop offset="1" stop-color="var(--sky)" stop-opacity="0"/></linearGradient></defs>
+ <path d="${d}L${X(1)} ${G}L${X(0)} ${G}Z" fill="url(#gr)"/><line x1="0" x2="${W}" y1="${G}" y2="${G}" stroke="var(--ink)" stroke-opacity=".35"/>
+ <line x1="${X(.22)}" x2="${X(.31)}" y1="${G+4}" y2="${G+4}" stroke="var(--ink)" stroke-width="3" stroke-dasharray="10 7" opacity=".5"/><line x1="${X(.79)}" x2="${X(.88)}" y1="${G+4}" y2="${G+4}" stroke="var(--ink)" stroke-width="3" stroke-dasharray="10 7" opacity=".5"/>
+ <path d="${d}" fill="none" stroke="var(--sky)" stroke-width="3" stroke-linecap="round"/>`;
+ PH.forEach((p,i)=>{const cx=X(p.x),cy=Y(p.x),on=!S.irr&&i===S.ph,n=a?count(a,p.k):0,r=W<520?(on?12:10):(on?16:13),air=alt(p.x)>0;
+  let lx=cx,ly=cy+34,an='middle';if(air){if(p.k==='climb'){lx=cx-20;ly=cy-4;an='end'}else if(p.k==='cruise'){ly=cy-24}else{lx=cx+20;ly=cy-6;an='start'}}else if(nar&&i%2)ly=cy+54;
+  h+=`<g class="st" data-i="${i}" tabindex="0" role="button" aria-label="${esc(p.l)}, ${n} annonces">${on?`<circle class="pulse" cx="${cx}" cy="${cy}" r="${r}" fill="var(--acc)"/>`:''}
+  <circle class="c" cx="${cx}" cy="${cy}" r="${r}" fill="${on?'var(--acc)':n?'var(--bg)':'var(--soft)'}" stroke="${on?'var(--acc)':'var(--ink)'}" stroke-opacity="${n||on?1:.35}" stroke-width="1.5"/>
+  <text x="${cx}" y="${cy+5}" text-anchor="middle" style="stroke:none;fill:${on?'#fff':'var(--ink)'};font-weight:600;font-size:13px">${n}</text>
+  <text x="${lx}" y="${ly}" text-anchor="${an}" style="font-weight:${on?600:500}">${esc(nar?p.s:p.l)}</text></g>`});
+ svg.innerHTML=h}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+function renderIrr(){const a=A(),c=k=>a?a.e.filter(e=>e.ph==='irr'&&(k==='all'||e.irr===k)).length:0;
+ $('irr').innerHTML='<span>Imprévus</span>'+IRR.filter(r=>r[0]!=='other'||c('other')).map(([k,l])=>`<button class="chip${S.irr===k?' on':''}" data-irr="${k}">${l}<i>${c(k)}</i></button>`).join('')}
+function renderList(){const a=A(),p=pool(),own=a&&p.length&&p[0].air===a.code;
+ $('phT').innerHTML=S.irr?`<small>${esc(a?.name||'')} · imprévus</small>${esc(IRR.find(r=>r[0]===S.irr)[1])}`:`<small>${esc(a?.name||'')} · phase ${S.ph+1} sur 10</small>${esc(PH[S.ph].l)}`;
+ $('list').innerHTML=p.map(e=>{const on=now?.e.id===e.id;return`<div class="row${on?' now':''}" data-id="${e.id}"><button class="ic pl" data-act="play" aria-label="${on?'Arrêter':'Jouer'} ${esc(e.title)}">${on?ICON.stop:ICON.play}</button>
+  <div class="meta"><b>${esc(e.title)}${e.v?' · v'+e.v:''}</b><span>${e.spk?`<span class="tag">${esc(e.spk)}</span>`:''}${e.lang?`<span class="tag">${esc(e.lang)}</span>`:''}${e.air!==a.code?'<span class="tag g">générique</span>':''}</span><small>${esc(e.file)}</small></div>
+  <span class="dur">${fmt(e.dur)}</span><button class="ic" data-act="q" aria-label="Ajouter à la file">${ICON.add}</button></div>`}).join('')||`<div class="empty">Aucune annonce ici pour ${esc(a?.name||'cette compagnie')}${desk?.fs?' : dépose des fichiers ci-dessous ou ajoute-les dans le dossier.':'.'}</div>`;
+ $('rnd').disabled=$('allQ').disabled=!p.length;
+ if(desk?.fs&&a){$('drop').hidden=false;$('dropTo').textContent=a.dir+'/'+(S.irr?(a.dirs.irr||'90_irregular'):(a.dirs[PH[S.ph].k]||PH[S.ph].d))}else $('drop').hidden=true}
+function renderNow(){if(!now){$('npK').textContent='Rien en cours';$('npT').textContent='Choisis une annonce';$('bar').style.width='0';$('tA').textContent='0:00';$('tB').textContent='0:00';$('pause').textContent='Pause';return}
+ const e=now.e,a=LIB.get(e.air);$('npK').textContent=(a?a.name:e.air)+' · '+(e.ph==='irr'?'Imprévu':PH.find(p=>p.k===e.ph).l)+(now.phase==='chime'?' · carillon…':'');$('npT').textContent=e.title;$('pause').textContent=now.paused?'Reprendre':'Pause'}
+function renderQueue(){$('queue').innerHTML=S.queue.map((e,i)=>`<div class="qi"><em>${i+1}</em><span>${esc(e.title)} <span class="note">· ${esc(e.air)}</span></span><button data-qi="${i}" aria-label="Retirer">×</button></div>`).join('')||'<div class="note">Vide. Ajoute des annonces avec le bouton +.</div>';$('next').disabled=!S.queue.length}
+const KEYS=[['Alt+Shift+Enter','Annonce au hasard, phase en cours',random],['Alt+Shift+Right','Phase suivante',()=>setPh(S.ph+1)],['Alt+Shift+Left','Phase précédente',()=>setPh(S.ph-1)],['Alt+Shift+N','Phase suivante et annonce',()=>{setPh(S.ph+1);random()}],['Alt+Shift+S','Stop',()=>stop()],['Alt+Shift+Q','Jouer la file',()=>{if(S.queue.length){play(S.queue.shift());renderQueue()}}],...PH.map((p,i)=>['Alt+Shift+'+((i+1)%10),'Au hasard : '+p.l,()=>{setPh(i);random()}])];
+function renderKeys(st){$('keys').innerHTML=KEYS.slice(0,6).map(k=>`<tr><td>${k[0].split('+').map(x=>`<kbd>${x.replace('Right','→').replace('Left','←').replace('Enter','Entrée')}</kbd>`).join('+')}</td><td>${k[1]}</td></tr>`).join('')+`<tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>…<kbd>0</kbd></td><td>Annonce au hasard de la phase 1 à 10</td></tr>`;if(st)$('gkNote').textContent=st}
+function renderAll(){renderAir();draw();renderIrr();renderList();renderQueue()}
+
+/* ---------- events ---------- */
+$('alist').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;S.air=b.dataset.a;store.set('air',S.air);renderAll()};
+$('q').oninput=renderAir;
+svg.onclick=e=>{const g=e.target.closest('[data-i]');if(g)setPh(+g.dataset.i)};
+svg.onkeydown=e=>{const g=e.target.closest('[data-i]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();setPh(+g.dataset.i);random()}};
+$('irr').onclick=e=>{const b=e.target.closest('[data-irr]');if(!b)return;S.irr=S.irr===b.dataset.irr?null:b.dataset.irr;renderAll()};
+$('list').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const id=b.closest('.row').dataset.id,en=pool().find(x=>x.id===id);if(!en)return;
+ if(b.dataset.act==='play'){now?.e.id===id?stop():play(en)}else{S.queue.push(en);renderQueue()}};
+$('rnd').onclick=random;$('allQ').onclick=()=>{S.queue.push(...pool());renderQueue()};
+$('stop').onclick=()=>stop();$('pause').onclick=pause;$('next').onclick=()=>{if(S.queue.length){play(S.queue.shift());renderQueue()}};
+$('queue').onclick=e=>{const b=e.target.closest('[data-qi]');if(b){S.queue.splice(+b.dataset.qi,1);renderQueue()}};
+[['fx',wire],['chime'],['auto'],['gen',renderAll]].forEach(([k,f])=>{$(k).checked=S[k];$(k).onchange=()=>{S[k]=$(k).checked;store.set(k,S[k]);f&&f()}});
+$('vol').value=S.vol;$('vol').oninput=()=>{S.vol=+$('vol').value;store.set('vol',S.vol);setVol()};
+document.addEventListener('keydown',e=>{if(e.target.closest('input')||e.altKey||e.ctrlKey||e.metaKey)return;const k=e.key;
+ if(k==='ArrowRight')setPh(S.ph+1);else if(k==='ArrowLeft')setPh(S.ph-1);else if(k==='Enter'&&!e.target.closest('button,[role=button]'))random();else if(k==='Escape')stop();else if(/^[0-9]$/.test(k)){setPh((+k+9)%10)}else return;e.preventDefault()});
+function loaded(map,label){if(!map.size){$('bankNote').textContent='Aucun son trouvé dans '+label+' (structure attendue : Compagnie/Phase/fichier)';return}
+ urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();LIB=map;S.sample=false;$('banner').hidden=true;
+ const n=[...map.values()].reduce((s,a)=>s+a.e.length,0);$('bankNote').textContent=`${label} · ${map.size} compagnies · ${n} annonces`;if(!LIB.has(S.air))S.air=[...LIB.keys()][0];renderAll()}
+$('pick').onchange=()=>{const m=new Map();const fs=[...$('pick').files];let root='';
+ fs.forEach(f=>{const p=(f.webkitRelativePath||f.name).split('/');root=p[0];if(p.length>=4)addTo(m,p[p.length-3],p[p.length-2],f.name,f);else if(p.length===3)addTo(m,p[0],p[1],f.name,f)});loaded(m,root||'Dossier')};
+
+/* ---------- desktop app ---------- */
+async function scan(){const root=$('root').value.trim();if(!root)return;S.root=root;store.set('root',root);const m=new Map();$('bankNote').textContent='Lecture du dossier…';
+ try{for(const a of await desk.fs.readdir(root)){if(!a.isDirectory||a.name.startsWith('.'))continue;
+   for(const p of await desk.fs.readdir(root+'/'+a.name)){if(!p.isDirectory)continue;
+    for(const f of await desk.fs.readdir(root+'/'+a.name+'/'+p.name))if(f.isFile)addTo(m,a.name,p.name,f.name,root+'/'+a.name+'/'+p.name+'/'+f.name)}}
+  for(const A of m.values())for(const p of PH)if(!A.dirs[p.k])A.dirs[p.k]=null;loaded(m,root)}
+ catch(err){$('bankNote').textContent=err.message.startsWith('ENOENT')?'Dossier introuvable : crée l\'arborescence':'Lecture impossible : '+err.message}}
+async function mkTree(dir){for(const d of [...PH.map(p=>p.d),'90_irregular'])await desk.fs.mkdir(S.root+'/'+dir+'/'+d,{recursive:true})}
+async function initDesk(){desk=window.cabinDesk||await (window.claude?.use?.('desktop')??null);
+ if(!desk?.fs){const st=await desk?.install?.state?.().catch(()=>null);if(st==='available'||st==='installed'){const b=document.createElement('button');b.className='btn';const open=st==='installed'&&desk.install.open;b.textContent=open?'Ouvrir l\'app':'Installer comme app';b.onclick=()=>desk.install[open?'open':'request']().catch(()=>{});$('bank').appendChild(b)}return}
+ desk.app.dock.setIcon(icon()).catch(()=>{});desk.window.setOptions({width:1240,height:800,minWidth:420,minHeight:560}).catch(()=>{});
+ $('pickWrap').hidden=true;$('banner').textContent='Indique le dossier de ta banque de sons puis clique Scanner. Pas encore de dossier ? « Créer l\'arborescence » prépare les dossiers.';
+ $('bank').insertAdjacentHTML('afterbegin','<input type="text" id="root" aria-label="Dossier de la banque"><button class="btn pri" id="scan">Scanner</button><button class="btn" id="tree">Créer l\'arborescence</button><button class="btn" id="open">Ouvrir le dossier</button>');
+ $('root').value=S.root;$('newair').hidden=false;$('gk').hidden=false;
+ $('scan').onclick=scan;$('root').onkeydown=e=>{if(e.key==='Enter')scan()};
+ $('tree').onclick=async()=>{S.root=$('root').value.trim();store.set('root',S.root);try{await mkTree('GEN Générique');await desk.fs.writeFile(S.root+'/LISEZMOI.txt','Un dossier par compagnie : "AF Air France", "LH Lufthansa"... (code puis nom)\nDans chaque compagnie, un dossier par phase : '+PH.map(p=>p.d).join(', ')+', 90_irregular\nNoms de fichiers conseillés : captain_mot-du-commandant_fr_01.mp3, crew_bienvenue_en_02.wav, captain_turbulence_fr.mp3\nMots reconnus : captain/cdb, fo, purser/chef, crew/pnc, ground ; langues fr, en, de... ; imprévus delay, turbulence, goaround, diversion, medical, deice, emergency.\n','utf8');scan()}catch(err){$('bankNote').textContent='Création impossible : '+err.message}};
+ $('open').onclick=()=>desk.shell.openPath($('root').value.trim()).catch(err=>$('bankNote').textContent=err.message);
+ $('naAdd').onclick=async()=>{const c=$('naCode').value.trim().toUpperCase(),n=$('naName').value.trim();if(!/^[A-Z0-9]{2,3}$/.test(c)||!n)return;try{await mkTree(c+' '+n.replace(/[\/\\:*?"<>|]/g,''));$('naCode').value=$('naName').value='';S.air=c;await scan();if(!LIB.has(c)){LIB.set(c,{code:c,name:n,dir:c+' '+n,dirs:{},e:[]});S.air=c;renderAll()}}catch(err){$('bankNote').textContent=err.message}};
+ $('gk').onclick=async()=>{let ok=0;for(const k of KEYS){try{if(await desk.globalShortcut.register(k[0],k[2]))ok++}catch(err){renderKeys('Raccourcis globaux refusés : '+err.message);return}}renderKeys(ok+' raccourcis globaux actifs, même quand le simulateur a le focus. Une macro AutoHotkey peut aussi les envoyer.');$('gk').hidden=true};
+ const dz=$('drop');['dragover','dragenter'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('hot')}));dz.addEventListener('dragleave',()=>dz.classList.remove('hot'));
+ dz.addEventListener('drop',async e=>{e.preventDefault();dz.classList.remove('hot');const a=A();if(!a)return;const dir=S.root+'/'+$('dropTo').textContent;
+  try{await desk.fs.mkdir(dir,{recursive:true});for(const f of e.dataTransfer.files){if(!AUD.test(f.name))continue;let n=f.name,i=2;while(await desk.fs.exists(dir+'/'+n))n=f.name.replace(/(\.[^.]+)$/,'_'+(i++)+'$1');await desk.fs.writeFile(dir+'/'+n,new Uint8Array(await f.arrayBuffer()))}await scan()}catch(err){$('bankNote').textContent='Copie impossible : '+err.message}});
+ if(window.cabinDesk)$('gk').click();
+ if(await desk.fs.exists(S.root).catch(()=>false))scan()}
+function icon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#e8432e';g.beginPath();g.roundRect(8,8,240,240,54);g.fill();g.fillStyle='#fff';g.beginPath();g.moveTo(58,104);g.lineTo(92,104);g.lineTo(138,64);g.lineTo(138,192);g.lineTo(92,152);g.lineTo(58,152);g.closePath();g.fill();g.strokeStyle='#fff';g.lineWidth=14;g.lineCap='round';[[34,.7],[64,.8]].forEach(([r,a])=>{g.beginPath();g.arc(146,128,r,-a,a);g.stroke()});return c.toDataURL('image/png')}
+
+LIB=sample();renderKeys();renderAll();renderNow();initDesk();
+}
+</script>
+</body>
+</html>

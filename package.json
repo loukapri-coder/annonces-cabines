@@ -1,0 +1,45 @@
+{
+  "name": "annonces-cabine",
+  "productName": "Annonces Cabine",
+  "version": "1.0.0",
+  "description": "Banque d'annonces cabine pour simulateur de vol",
+  "main": "app/main.js",
+  "author": "Annonces Cabine",
+  "scripts": {
+    "dist": "electron-builder --win portable --x64"
+  },
+  "build": {
+    "appId": "local.annonces.cabine",
+    "productName": "Annonces Cabine",
+    "files": [
+      "app/**"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "afterPack": "./build/afterPack.js",
+    "win": {
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "AnnoncesCabine-portable.exe"
+    },
+    "nsis": {
+      "artifactName": "AnnoncesCabine-Setup.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "shortcutName": "Annonces Cabine"
+    }
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "png2icons": "^2.0.1",
+    "resedit": "^2.0.3"
+  }
+}
