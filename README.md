@@ -3,7 +3,7 @@
 Lecteur d'annonces cabine pour simulateur de vol : banque de sons classée par compagnie et par phase de vol, carillon, effet interphone, file d'attente et raccourcis globaux.
 
 ## Télécharger
-Page **Releases** → `AnnoncesCabine-portable.exe` (Windows 64 bits, sans installation).
+Dossier [`telechargement`](telechargement/AnnoncesCabine-portable.exe) → `AnnoncesCabine-portable.exe` → bouton « Download raw file » (Windows 64 bits, sans installation).
 
 ## Organisation de la banque
 ```
