@@ -1,7 +1,7 @@
 {
   "name": "annonces-cabine",
   "productName": "Annonces Cabine",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Banque d'annonces cabine pour simulateur de vol",
   "main": "app/main.js",
   "author": "Annonces Cabine",

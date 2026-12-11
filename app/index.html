@@ -58,7 +58,7 @@ main{padding:14px max(1.5vw,16px) 24px}
 svg text{font:500 14px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .st{cursor:pointer;outline:none}
 .st:focus-visible circle.c{stroke:var(--sky);stroke-width:3}
-.pulse{transform-box:fill-box;transform-origin:center;animation:pu 1.6s ease-out infinite}
+.pulse{transform-box:fill-box;transform-origin:center;opacity:0;animation:pu 1.6s ease-out 2}
 @keyframes pu{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.3)}}
 @media(prefers-reduced-motion:reduce){.pulse{animation:none;opacity:0}}
 .irr{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px;align-items:center}
@@ -222,18 +222,19 @@ function wire(){if(!ac)return;[srcN,hp,lp,comp].forEach(n=>{try{n.disconnect()}c
 function setVol(){if(gain)gain.gain.value=S.vol}
 function chime(tok){const c=ctx(),t=c.currentTime+.02;[[659.3,0],[523.3,.62]].forEach(([f,o])=>{[1,2.01].forEach((h,i)=>{const os=c.createOscillator(),g=c.createGain();os.frequency.value=f*h;g.gain.setValueAtTime(0,t+o);g.gain.linearRampToValueAtTime(i?.05:.25,t+o+.01);g.gain.exponentialRampToValueAtTime(.0001,t+o+1.4);os.connect(g);g.connect(gain);os.start(t+o);os.stop(t+o+1.5)})});
  return new Promise(r=>setTimeout(()=>r(tok===now?.tok),1500))}
-const urls=new Map();
-async function urlOf(e){if(urls.has(e.id))return urls.get(e.id);let u;if(e.src instanceof File)u=URL.createObjectURL(e.src);else{const b=await desk.fs.readFile(e.src);u=URL.createObjectURL(new Blob([b]))}urls.set(e.id,u);return u}
-async function play(e){stop(true);ctx();if(ac.state==='suspended')ac.resume();const tok={};now={e,tok,el:0,t0:0,paused:false,phase:'chime'};S.last[e.ph+(e.irr||'')]=e.id;renderNow();renderList();
+let tickT=0,idleT=0;const urls=new Map();
+async function urlOf(e){if(urls.has(e.id))return urls.get(e.id);let u;if(e.src instanceof File)u=URL.createObjectURL(e.src);else{const b=await desk.fs.readFile(e.src);u=URL.createObjectURL(new Blob([b]))}urls.set(e.id,u);if(urls.size>12){const[k,v]=urls.entries().next().value;URL.revokeObjectURL(v);urls.delete(k)}return u}
+async function play(e){stop(true);ctx();clearTimeout(idleT);if(ac.state==='suspended')await ac.resume();const tok={};now={e,tok,el:0,t0:0,paused:false,phase:'chime'};S.last[e.ph+(e.irr||'')]=e.id;renderNow();renderList();
  if(S.chime&&!(await chime(tok)))return;if(now?.tok!==tok)return;now.phase='play';
  if(e.sample){now.t0=performance.now();}else{try{au.src=await urlOf(e);if(now?.tok!==tok)return;await au.play()}catch(err){$('npT').textContent='Lecture impossible : '+err.message;now=null;return}}
  tick()}
-function ended(){const done=now;now=null;renderList();renderNow();if(done&&S.auto&&S.queue.length)play(S.queue.shift()),renderQueue()}
+function sleepAudio(){clearTimeout(idleT);idleT=setTimeout(()=>{if(!now&&ac&&ac.state==='running')ac.suspend()},3000)}
+function ended(){const done=now;now=null;sleepAudio();renderList();renderNow();if(done&&S.auto&&S.queue.length)play(S.queue.shift()),renderQueue()}
 au.onended=ended;au.onloadedmetadata=()=>{if(now&&!now.e.sample){now.e.dur=au.duration;renderList()}};
-function stop(silent){if(now){now.tok=null;au.pause();au.removeAttribute('src');au.load()}now=null;if(!silent){renderNow();renderList()}}
+function stop(silent){if(now){now.tok=null;au.pause();au.removeAttribute('src');au.load()}now=null;clearTimeout(tickT);sleepAudio();if(!silent){renderNow();renderList()}}
 function pause(){if(!now||now.phase!=='play')return;now.paused=!now.paused;if(now.e.sample){if(now.paused)now.el+=performance.now()-now.t0;else now.t0=performance.now()}else now.paused?au.pause():au.play();renderNow()}
 function tick(){if(!now||now.phase!=='play')return;let c,d;if(now.e.sample){c=(now.el+(now.paused?0:performance.now()-now.t0))/1000;d=now.e.dur;if(c>=d)return ended()}else{c=au.currentTime;d=au.duration}
- $('bar').style.width=(d?Math.min(100,c/d*100):0)+'%';$('tA').textContent=fmt(c);$('tB').textContent=fmt(d);requestAnimationFrame(tick)}
+ $('bar').style.width=(d?Math.min(100,c/d*100):0)+'%';$('tA').textContent=fmt(c);$('tB').textContent=fmt(d);clearTimeout(tickT);tickT=setTimeout(tick,250)}
 
 /* ---------- data helpers ---------- */
 const A=()=>LIB.get(S.air)||LIB.values().next().value;
